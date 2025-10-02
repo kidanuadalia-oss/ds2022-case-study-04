@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field, EmailStr, validator
@@ -9,7 +10,9 @@ class SurveySubmission(BaseModel):
     consent: bool = Field(..., description="Must be true to accept")
     rating: int = Field(..., ge=1, le=5)
     comments: Optional[str] = Field(None, max_length=1000)
-  
+    source: Optional[str] = Field("other", description="Source of submission")
+    user_agent: Optional[str] = Field(None, description="Browser or client identifier")
+    submission_id: Optional[str] = Field(None, description="Idempotency key for deduplication")
 
     @validator("comments")
     def _strip_comments(cls, v):
@@ -20,8 +23,37 @@ class SurveySubmission(BaseModel):
         if v is not True:
             raise ValueError("consent must be true")
         return v
+
+    @validator("source")
+    def _validate_source(cls, v):
+        if v not in ["web", "mobile", "other"]:
+            raise ValueError("source must be one of: web, mobile, other")
+        return v
+
+    def hash_pii(self) -> dict:
+        """Hash PII fields (email and age) using SHA-256"""
+        email_hash = hashlib.sha256(self.email.encode()).hexdigest()
+        age_hash = hashlib.sha256(str(self.age).encode()).hexdigest()
+        return {
+            "email_hash": email_hash,
+            "age_hash": age_hash
+        }
+
+    def generate_submission_id(self) -> str:
+        """Generate submission_id if not provided"""
+        if self.submission_id:
+            return self.submission_id
         
+        # Create hash from email + current date-hour
+        now = datetime.now()
+        date_hour = now.strftime("%Y%m%d%H")
+        hash_input = f"{self.email}{date_hour}"
+        return hashlib.sha256(hash_input.encode()).hexdigest()
+
 #Good example of inheritance
 class StoredSurveyRecord(SurveySubmission):
     received_at: datetime
     ip: str
+    email_hash: str
+    age_hash: str
+    submission_id: str  # Always present in stored records

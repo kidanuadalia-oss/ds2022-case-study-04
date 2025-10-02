@@ -29,12 +29,38 @@ def submit_survey():
     except ValidationError as ve:
         return jsonify({"error": "validation_error", "detail": ve.errors()}), 422
 
+    # Hash PII fields
+    pii_hashes = submission.hash_pii()
+    
+    # Generate submission_id if not provided
+    submission_id = submission.generate_submission_id()
+    
+    # Get user agent from request headers
+    user_agent = request.headers.get("User-Agent", "")
+    
+    # Create stored record with hashed PII
     record = StoredSurveyRecord(
-        **submission.dict(),
+        name=submission.name,
+        email=submission.email,  # Keep original for validation, but will be hashed in storage
+        age=submission.age,      # Keep original for validation, but will be hashed in storage
+        consent=submission.consent,
+        rating=submission.rating,
+        comments=submission.comments,
+        source=submission.source,
+        user_agent=user_agent,
+        submission_id=submission_id,
         received_at=datetime.now(timezone.utc),
-        ip=request.headers.get("X-Forwarded-For", request.remote_addr or "")
+        ip=request.headers.get("X-Forwarded-For", request.remote_addr or ""),
+        email_hash=pii_hashes["email_hash"],
+        age_hash=pii_hashes["age_hash"]
     )
-    append_json_line(record.dict())
+    
+    # Remove original PII from the record before storing
+    record_dict = record.dict()
+    record_dict.pop("email", None)
+    record_dict.pop("age", None)
+    
+    append_json_line(record_dict)
     return jsonify({"status": "ok"}), 201
 
 if __name__ == "__main__":

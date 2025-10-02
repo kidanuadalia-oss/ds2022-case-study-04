@@ -42,7 +42,7 @@ class SurveySubmission(BaseModel):
 
     def generate_submission_id(self):
         """Generate submission_id if not provided"""
-        if hasattr(self, 'submission_id') and self.submission_id:
+        if self.submission_id:
             return self.submission_id
         
         # Create hash from email + current date-hour

@@ -18,7 +18,7 @@ def ping():
         "utc_time": datetime.now(timezone.utc).isoformat()
     })
 
-@app.post("/v1/survey")
+@app.route("/v1/survey", methods=["POST"])
 def submit_survey():
     payload = request.get_json(silent=True)
     if payload is None:
@@ -34,15 +34,18 @@ def submit_survey():
     
     # Generate submission_id if not provided
     submission_id = submission.generate_submission_id()
+    if submission.submission_id:
+        submission_id = submission.submission_id
     
     # Get user agent from request headers
     user_agent = request.headers.get("User-Agent", "")
-    
-    # Create stored record with hashed PII
+    if submission.user_agent:
+        user_agent = submission.user_agent
+
     record = StoredSurveyRecord(
         name=submission.name,
-        email=submission.email,  # Keep original for validation, but will be hashed in storage
-        age=submission.age,      # Keep original for validation, but will be hashed in storage
+        email=submission.email,
+        age=submission.age,
         consent=submission.consent,
         rating=submission.rating,
         comments=submission.comments,

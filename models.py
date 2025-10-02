@@ -14,6 +14,7 @@ class SurveySubmission(BaseModel):
     user_agent: Optional[str] = Field(None, description="Browser or client identifier")
     submission_id: Optional[str] = Field(None, description="Idempotency key for deduplication")
 
+
     @validator("comments")
     def _strip_comments(cls, v):
         return v.strip() if isinstance(v, str) else v
@@ -26,11 +27,11 @@ class SurveySubmission(BaseModel):
 
     @validator("source")
     def _validate_source(cls, v):
-        if v not in ["web", "mobile", "other"]:
+        if v and v not in ["web", "mobile", "other"]:
             raise ValueError("source must be one of: web, mobile, other")
         return v
 
-    def hash_pii(self) -> dict:
+    def hash_pii(self):
         """Hash PII fields (email and age) using SHA-256"""
         email_hash = hashlib.sha256(self.email.encode()).hexdigest()
         age_hash = hashlib.sha256(str(self.age).encode()).hexdigest()
@@ -39,9 +40,9 @@ class SurveySubmission(BaseModel):
             "age_hash": age_hash
         }
 
-    def generate_submission_id(self) -> str:
+    def generate_submission_id(self):
         """Generate submission_id if not provided"""
-        if self.submission_id:
+        if hasattr(self, 'submission_id') and self.submission_id:
             return self.submission_id
         
         # Create hash from email + current date-hour
@@ -49,11 +50,11 @@ class SurveySubmission(BaseModel):
         date_hour = now.strftime("%Y%m%d%H")
         hash_input = f"{self.email}{date_hour}"
         return hashlib.sha256(hash_input.encode()).hexdigest()
-
+        
 #Good example of inheritance
 class StoredSurveyRecord(SurveySubmission):
+    submission_id: str = Field(..., description="Idempotency key for deduplication")
     received_at: datetime
     ip: str
     email_hash: str
     age_hash: str
-    submission_id: str  # Always present in stored records
